@@ -484,6 +484,10 @@ body{font-family:'Inter',sans-serif;background:#e2e2e2;color:var(--black);font-s
   .toast{border-radius:10px;font-size:11.5px;}
 
   /* gym share form */
+  .chips{display:flex;flex-wrap:wrap;gap:5px;}
+  .chip{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:20px;padding:5px 10px;font:600 10px 'Inter',sans-serif;cursor:pointer;}
+  .chip.now{background:#fff3d6;border-color:#f0a21c;color:#7a4a00;}
+  .chip.before{background:var(--green-bg);border-color:#8fd3b4;color:var(--green);}
   .camp{border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:#fff;}
   .camp-head{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#fafbfc;border-radius:10px 10px 0 0;}
   .camp-head strong{flex:1;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
@@ -593,6 +597,9 @@ body{font-family:'Inter',sans-serif;background:#e2e2e2;color:var(--black);font-s
 .sc-bar{display:flex;gap:2px;width:84px;flex-shrink:0;}
 .sc-bar i{flex:1;min-width:0;height:5px;border-radius:3px;background:#e3e5ea;}
 .sc-bar i.on{background:#137a4b;}
+.sc-bar i.now{background:#f0a21c;}
+.sc-hero.paid{background:#137a4b;}
+.sc-hero span.info{margin:5px 0 0;}
 .sc-money{display:flex;flex-wrap:wrap;gap:1px 14px;margin-top:4px;padding-top:3px;border-top:1px solid #eef0f3;font-size:9px;color:#656b78;line-height:1.5;}
 .sc-money b{color:#15171d;font-size:9.5px;}
 .sc-note{font-size:9px;color:#656b78;margin-top:3px;white-space:pre-wrap;}
@@ -933,6 +940,17 @@ body{font-family:'Inter',sans-serif;background:#e2e2e2;color:var(--black);font-s
         <div class="f"><label>Fill from a saved quotation or invoice</label><select id="shImport" onchange="shImportDoc(this.value)"></select></div>
         <div id="shCamps"></div>
         <button class="add-btn" onclick="shAddCamp()">+ Add campaign</button>
+      </div>
+      <div class="sec">
+        <div class="sec-lbl">This payment</div>
+        <div class="camp-calc" id="shPayNow" style="margin-bottom:8px;"></div>
+        <label class="sec-toggle-row" style="margin-bottom:6px;"><input type="checkbox" data-s="done">I have paid this amount</label>
+        <div class="r2">
+          <div class="f"><label>Paid on</label><input type="date" data-s="paidOn"></div>
+          <div class="f"><label>Paid by / ref (opt)</label><input data-s="method" placeholder="e.g. UPI 4821"></div>
+        </div>
+        <button class="add-btn" onclick="shNextPayment()">Start next payment</button>
+        <div class="hint">Saves this card as paid, then opens a new one with the next installment selected.</div>
       </div>
       <div class="sec">
         <div class="sec-lbl">Lead generated bonus</div>
@@ -2257,7 +2275,7 @@ function removeLogo(){ if(confirm('Remove the logo?')) setLogo('','Logo removed'
 // ══════════════════════════════════════
 const SH_TOGGLES = {
   logo:'Logo', ref:'Card no. & date', title:'Title & period', gymInfo:'Gym details', duration:'Duration & dates', value:'Campaign value',
-  pct:'Share % & split', installments:'Installments', money:'Earned & paid', status:'Status',
+  pct:'Share % & split', installments:'Installments', money:'Paid & remaining', paidInfo:'Payment date & ref',
   hero:'Top total band', lead:'Lead bonus box', summary:'Summary box', note:'Note',
   signatory:'Signature line', footer:'Footer'
 };
@@ -2269,44 +2287,75 @@ const nextGS = ()=> nextNo('revshare');
 let autoGS = '';
 function shBlankCamp(){
   return {on:true,name:'',ref:'',duration:1,unit:'Months',start:'',end:'',value:'',gyms:1,pct:'',shareOv:'',
-    mode:'full',count:1,got:0,recdOv:'',paid:'',lead:false,note:''};
+    mode:'full',count:1,st:['now'],nowOv:'',beforeOv:'',lead:false,note:''};
 }
 function shBlank(){
   const show={}; Object.keys(SH_TOGGLES).forEach(k=>show[k]=true); show.signatory=false;
   return {id:null,num:nextGS(),date:today_(),title:'Revenue share',period:'',gym:'',location:'',contact:'',phone:'',
-    pct:20,generic:false,leadOn:false,leadPct:5,leadBase:'split',note:'',footer:'Thank you for partnering with us.',show,campaigns:[shBlankCamp()]};
+    pct:20,done:false,paidOn:today_(),method:'',generic:false,leadOn:false,leadPct:5,leadBase:'split',note:'',footer:'Thank you for partnering with us.',show,campaigns:[shBlankCamp()]};
 }
 
-// All money maths lives here. Amounts are rounded per campaign so the totals always add up.
+// Each installment is 'before' (already paid to the gym), 'now' (this payment) or 'later'.
+const countOf = c => c.mode==='inst'?Math.max(1,Math.min(60,Math.floor(num(c.count))||1)):1;
+const statesOf = c => Array.from({length:countOf(c)},(_,k)=>(c.st||[])[k]||'later');
+
+// All money maths lives here. Amounts are rounded so the installments always add up to the total.
 function shCalcCamp(c){
   const value=num(c.value), gyms=Math.max(1,Math.floor(num(c.gyms))||1);
   const pct=has(c.pct)?num(c.pct):num(SH.pct);
   const split=value/gyms;
   const share=Math.round(has(c.shareOv)?num(c.shareOv):split*pct/100);
   const bonus=(SH.leadOn&&c.lead)?Math.round((SH.leadBase==='full'?value:split)*num(SH.leadPct)/100):0;
-  const inst=c.mode==='inst';
-  const count=inst?Math.max(1,Math.min(60,Math.floor(num(c.count))||1)):1;
-  const got=Math.min(count,Math.floor(num(c.got)));
-  const recdAuto=Math.round(value*got/count);
-  const recd=has(c.recdOv)?num(c.recdOv):recdAuto;
-  const frac=has(c.recdOv)&&value>0?Math.min(1,recd/value):got/count;
-  const total=share+bonus;
-  const earned=Math.round(total*frac);
-  const paid=Math.round(num(c.paid));
-  return {value,gyms,pct,split,share,bonus,total,inst,count,got,left:count-got,recd,recdAuto,earned,paid,
-    due:Math.max(0,earned-paid), later:Math.max(0,total-Math.max(earned,paid)), extra:Math.max(0,paid-earned)};
+  const total=share+bonus, count=countOf(c), st=statesOf(c);
+  const sumOf=w=>st.reduce((a,x,k)=>a+(x===w?Math.round(total*(k+1)/count)-Math.round(total*k/count):0),0);
+  const n={before:0,now:0,later:0}; st.forEach(x=>n[x]++);
+  const beforeAuto=sumOf('before');
+  const before=has(c.beforeOv)?Math.round(num(c.beforeOv)):beforeAuto;
+  const open=Math.max(0,total-before);
+  // the last payment settles whatever is still open
+  const nowAuto=!n.now?0:!n.later?open:Math.min(sumOf('now'),open);
+  const now=has(c.nowOv)?Math.round(num(c.nowOv)):nowAuto;
+  return {value,gyms,pct,split,share,bonus,total,inst:c.mode==='inst',count,st,n,before,beforeAuto,now,nowAuto,
+    remaining:Math.max(0,total-before-now), over:Math.max(0,before+now-total)};
 }
 function shTotals(){
-  const t={share:0,bonus:0,total:0,earned:0,paid:0,due:0,later:0,extra:0};
+  const t={share:0,bonus:0,total:0,before:0,now:0,remaining:0,over:0};
   SH.campaigns.filter(c=>c.on).forEach(c=>{ const r=shCalcCamp(c); for(const k in t) t[k]+=r[k]; });
   return t;
 }
+const paidSoFar = t => t.before+(SH.done?t.now:0);
 function shStatus(t){
-  if(t.total>0&&t.paid>=t.total&&!t.due) return 'Paid';
-  return t.paid>0?'Partially Paid':'Unpaid';
+  if(t.total>0&&paidSoFar(t)>=t.total) return 'Paid';
+  return paidSoFar(t)>0?'Partially Paid':'Unpaid';
+}
+// cards saved in the earlier format (amount paid + installments received)
+function shUpgrade(c){
+  if(c.st) return c;
+  const old={got:Math.floor(num(c.got)),paid:Math.round(num(c.paid))};
+  c.st=[]; c.nowOv=''; c.beforeOv='';
+  const r=shCalcCamp(c), per=r.total/r.count, k=per>0?Math.min(r.count,Math.floor(old.paid/per+.001)):0;
+  c.st=Array.from({length:r.count},(_,i)=>i<k?'before':i<old.got?'now':'later');
+  if(old.paid){ c.beforeOv=old.paid; c.nowOv=Math.max(0,Math.round(r.total*Math.min(1,old.got/r.count))-old.paid); }
+  delete c.got; delete c.paid; delete c.recdOv;
+  return c;
 }
 
 // ── form ──
+const ST_LABEL={later:'Not yet',now:'Pay now',before:'Paid before'};
+function shChips(i){
+  const st=statesOf(SH.campaigns[i]);
+  return st.map((x,k)=>`<button type="button" class="chip ${x}" onclick="shCycle(${i},${k})">${st.length>1?k+1+'. ':''}${ST_LABEL[x]}</button>`).join('');
+}
+function shCycle(i,k){
+  const c=SH.campaigns[i], st=statesOf(c);
+  st[k]={later:'now',now:'before',before:'later'}[st[k]];
+  // typed amounts belong to the old selection
+  c.st=st; c.nowOv=''; c.beforeOv='';
+  ['nowOv','beforeOv'].forEach(f=>{ document.querySelector(`#shCamps [data-c="${i}"][data-k="${f}"]`).value=''; });
+  document.getElementById('shChips'+i).innerHTML=shChips(i);
+  document.querySelectorAll('#shChips'+i+' button')[k].focus();
+  shRender();
+}
 function shField(i,key,label,attrs=''){
   return `<div class="f"><label>${label}</label><input data-c="${i}" data-k="${key}" value="${esc(SH.campaigns[i][key])}" ${attrs}></div>`;
 }
@@ -2328,11 +2377,10 @@ function shRenderCamps(){
         <div class="r2">${shField(i,'start','Start date','type="date"')}${shField(i,'end','End date','type="date"')}</div>
         <div class="r2">${shField(i,'value','Campaign value (₹)',n)}${shField(i,'gyms','Gyms sharing it','type="number" min="1"')}</div>
         <div class="r2">${shField(i,'pct','Share % (blank = default)',n)}${shField(i,'shareOv','Share ₹ (blank = auto)',n)}</div>
-        <div class="r2">${shSelect(i,'mode','Client pays',[['full','In one payment'],['inst','In installments']])}
-          ${c.mode==='inst'?shField(i,'count','Total installments','type="number" min="1" max="60"')
-            :`<div class="f"><label>Payment received?</label><select data-c="${i}" data-k="got"><option value="0" ${+c.got?'':'selected'}>Not yet</option><option value="1" ${+c.got?'selected':''}>Yes</option></select></div>`}</div>
-        <div class="r2">${c.mode==='inst'?shField(i,'got','Installments received',n):''}${shField(i,'recdOv','Received ₹ (blank = auto)',n)}</div>
-        ${shField(i,'paid','Already paid to this gym (₹)',n)}
+        <div class="r2">${shSelect(i,'mode','Paid as',[['full','One payment'],['inst','Installments']])}
+          ${c.mode==='inst'?shField(i,'count','Total installments','type="number" min="1" max="60"'):''}</div>
+        <div class="f"><label>Tap to change: not yet → pay now → paid before</label><div class="chips" id="shChips${i}">${shChips(i)}</div></div>
+        <div class="r2">${shField(i,'nowOv','This payment ₹ (blank = auto)',n)}${shField(i,'beforeOv','Paid before ₹ (blank = auto)',n)}</div>
         ${shField(i,'note','Campaign note (opt)')}
         <div class="camp-calc" id="shCalc${i}"></div>
       </div>
@@ -2362,7 +2410,8 @@ function shOnInput(e){
   else if(d.c!==undefined) SH.campaigns[d.c][d.k]=val;
   else return;
   if(d.s==='generic') shRender();
-  if(d.k==='mode'){ const c=SH.campaigns[d.c]; c.got=0; if(val==='inst'&&num(c.count)<2) c.count=2; shRenderCamps(); }
+  if(d.k==='mode'){ const c=SH.campaigns[d.c]; c.st=['now']; c.nowOv=''; c.beforeOv=''; if(val==='inst'&&num(c.count)<2) c.count=2; shRenderCamps(); }
+  if(d.k==='count') document.getElementById('shChips'+d.c).innerHTML=shChips(d.c);
   if(d.k==='on') shRenderCamps();
   if(d.k==='name') document.getElementById('shName'+d.c).textContent=val||'Campaign '+(+d.c+1);
   if(d.s==='leadOn'||d.k==='on'||d.k==='name') shRenderLead();
@@ -2382,12 +2431,12 @@ function shImportDoc(id){
     name:d.clientName||'', ref:d.campNum||'', duration:d.duration||1, unit:d.durationUnit==='days'?'Days':'Months',
     start:d.startDate||'', end:d.endDate||'', value:Math.max(0,(d.gross||0)-(d.discount||0)),
     gyms:Math.max(1,(d.locs||[]).length), mode:count>1?'inst':'full', count,
-    got:d.payStatus==='Paid'?count:paidN
+    st:Array.from({length:count},(_,k)=>{ const p=d.payStatus==='Paid'?count:paidN; return k<p-1?'before':k===p-1?'now':'later'; })
   });
   const first=SH.campaigns[0];
   if(SH.campaigns.length===1&&!first.name&&!first.value) SH.campaigns=[c]; else SH.campaigns.push(c);
   shRenderCamps(); shRenderLead(); shRender();
-  toast('Campaign added. Check the received amount.','ok');
+  toast('Campaign added. Check which installments you are paying.','ok');
 }
 
 // ── card preview ──
@@ -2399,15 +2448,16 @@ function shDates(c){
 }
 function shRender(){
   if(!SH) return;
-  const S=SH.show, t=shTotals(), status=shStatus(t);
+  const S=SH.show, t=shTotals(), done=SH.done&&t.now>0, settled=!t.now&&t.total>0&&!t.remaining;
   const camps=SH.campaigns.map((c,i)=>({c,i,r:shCalcCamp(c)}));
   camps.forEach(({c,i,r})=>{
     const el=document.getElementById('shCalc'+i); if(!el) return;
     const how=has(c.shareOv)?'Share entered by you':`${fmt(r.value)}${r.gyms>1?' ÷ '+r.gyms+' gyms':''} × ${r.pct}%`;
-    el.innerHTML=`${how} = <b>${fmt(r.share)}</b>${r.bonus?` + lead bonus ${fmt(r.bonus)}`:''}<br>Client paid ${fmt(r.recd)} · Gym earned ${fmt(r.earned)} · Due now <b>${fmt(r.due)}</b>${r.extra?`<br>Paid ${fmt(r.extra)} more than earned so far`:''}`;
+    el.innerHTML=`${how} = <b>${fmt(r.share)}</b>${r.bonus?` + lead bonus ${fmt(r.bonus)}`:''}<br>Paid before ${fmt(r.before)} · This payment <b>${fmt(r.now)}</b> · Remaining ${fmt(r.remaining)}${r.over?`<br><b>${fmt(r.over)} more than the share</b>`:''}`;
     const set=(k,v)=>{ const f=document.querySelector(`#shCamps [data-c="${i}"][data-k="${k}"]`); if(f) f.placeholder=v; };
-    set('pct',num(SH.pct)); set('shareOv',Math.round(r.split*r.pct/100)); set('recdOv',r.recdAuto);
+    set('pct',num(SH.pct)); set('shareOv',Math.round(r.split*r.pct/100)); set('nowOv',r.nowAuto); set('beforeOv',r.beforeAuto);
   });
+  document.getElementById('shPayNow').innerHTML=`${SH.done?'Paid now':'To pay now'}: <b>${fmt(t.now)}</b><br>Paid before ${fmt(t.before)} · Remaining ${fmt(t.remaining)}`;
   const shown=camps.filter(x=>x.c.on);
   const src=logoSrc();
   const gymSub=[SH.location,SH.contact,SH.phone].filter(Boolean).map(esc).join(' · ');
@@ -2426,10 +2476,15 @@ function shRender(){
          <div class="sc-gym">${esc(SH.gym||'Gym name')}</div>
          ${S.gymInfo&&gymSub?`<div class="sc-gymsub">${gymSub}</div>`:''}`}
   </div>`;
-  if(S.hero) h+=`<div class="sc-hero">
-    <div><span>Your total share</span><strong>${fmt(t.total)}</strong></div>
-    ${S.money?`<div class="side"><span>Due now</span><strong>${fmt(t.due)}</strong></div>`:''}
-  </div>`;
+  const nowLabel=done?'Paid to you now':'To be paid now';
+  const paidInfo=done&&S.paidInfo?[SH.paidOn?'Paid on '+fmtDate(SH.paidOn):'',esc(SH.method)].filter(Boolean).join(' · '):'';
+  if(S.hero){
+    const main=t.now&&S.money;
+    h+=`<div class="sc-hero${done||settled?' paid':''}">
+      <div><span>${main?nowLabel:settled?'Paid in full':'Your total share'}</span><strong>${fmt(main?t.now:t.total)}</strong>${paidInfo?`<span class="info">${paidInfo}</span>`:''}</div>
+      ${main?`<div class="side"><span>Your total share</span><strong>${fmt(t.total)}</strong></div>`:''}
+    </div>`;
+  }
   h+='<div class="sc-body">';
   if(!shown.length) h+='<div class="sc-empty">No campaigns on this card.</div>';
   shown.forEach(({c,i,r})=>{
@@ -2445,15 +2500,15 @@ function shRender(){
       </div>
       ${sub.length?`<div class="sc-camp-sub">${sub.join(' · ')}</div>`:''}`;
     if(S.installments){
-      if(r.inst){
-        h+=`<div class="sc-inst"><div class="sc-bar">${Array.from({length:r.count},(_,k)=>`<i class="${k<r.got?'on':''}"></i>`).join('')}</div>
-        <span>${r.got} of ${r.count} installments received, ${r.left} left · ${fmt(r.total/r.count)} each to you</span></div>`;
-      } else {
-        const state=r.recd>=r.value&&r.value>0?'received':r.recd>0?'partly received':'pending';
-        h+=`<div class="sc-inst"><span>One-time payment ${state}</span></div>`;
-      }
+      const at=r.st.map((x,k)=>x==='now'?k+1:0).filter(Boolean);
+      let text;
+      if(!r.inst) text='One-time payment, '+(r.n.now?(done?'paid now':'to be paid now'):r.n.before?'paid earlier':'not due yet');
+      else if(r.n.now) text=`Installment${at.length>1?'s':''} ${at.join(', ')} of ${r.count} ${done?'paid now':'to be paid now'} · ${r.n.later} left`;
+      else if(r.n.before===r.count) text=`All ${r.count} installments paid`;
+      else text=`${r.n.before} of ${r.count} installments paid · ${r.n.later} left`;
+      h+=`<div class="sc-inst">${r.inst?`<div class="sc-bar">${r.st.map(x=>`<i class="${x==='before'?'on':x==='now'?(done?'on':'now'):''}"></i>`).join('')}</div>`:''}<span>${text}</span></div>`;
     }
-    if(S.money) h+=`<div class="sc-money"><span>Earned <b>${fmt(r.earned)}</b></span><span>Paid <b>${fmt(r.paid)}</b></span><span>Due now <b>${fmt(r.due)}</b></span><span>Later <b>${fmt(r.later)}</b></span></div>`;
+    if(S.money) h+=`<div class="sc-money"><span>Paid before <b>${fmt(r.before)}</b></span><span>${done?'Paid now':'To pay now'} <b>${fmt(r.now)}</b></span><span>Remaining <b>${fmt(r.remaining)}</b></span></div>`;
     if(c.note) h+=`<div class="sc-note">${esc(c.note)}</div>`;
     h+='</div>';
   });
@@ -2463,20 +2518,16 @@ function shRender(){
   }
   if(S.summary){
     h+='<div class="sc-sum">';
-    h+=line('Campaign share',fmt(t.share));
-    if(t.bonus) h+=line('Lead generated bonus',fmt(t.bonus));
+    if(t.bonus) h+=line('Campaign share',fmt(t.share))+line('Lead generated bonus',fmt(t.bonus));
     h+=line('Total share',fmt(t.total),S.money?'':'big');
     if(S.money){
-      h+=line('Earned so far',fmt(t.earned))+line('Already paid',fmt(t.paid))+line('Coming later',fmt(t.later));
-      if(t.extra) h+=line('Paid in advance',fmt(t.extra));
-      h+=line('Due now',fmt(t.due),'big');
+      h+=line('Paid before',fmt(t.before))+line('Remaining after this',fmt(t.remaining));
+      if(t.over) h+=line('Paid extra',fmt(t.over));
+      h+=line(nowLabel,fmt(t.now),'big');
     }
     h+='</div>';
   }
-  if(S.status){
-    const col=status==='Paid'?'background:#d1fae5;color:#137a4b':status==='Partially Paid'?'background:#fef3c7;color:#92400e':'background:#fee2e2;color:#a50d26';
-    h+=`<span class="sc-status" style="${col}">${status}</span>`;
-  }
+  if(!S.hero&&paidInfo) h+=`<div class="sc-note">${paidInfo}</div>`;
   if(S.note&&SH.note.trim()) h+=`<div class="sc-note">${esc(SH.note)}</div>`;
   if(S.signatory) h+=`<div class="sc-sign">${CO.signatory?esc(CO.signatory)+'<br>':''}Authorized Signatory<br>For ${esc(CO.legal)}</div>`;
   if(S.footer) h+=`<div class="sc-foot">${SH.footer?esc(SH.footer)+'<br>':''}${[CO.legal,CO.phone,CO.email].filter(Boolean).map(esc).join(' · ')}</div>`;
@@ -2491,7 +2542,27 @@ function startNew(t){ showView('gen'); resetForm(); setDoc(t); }
 function shNew(){ SH=shBlank(); autoGS=SH.num; shFillForm(); }
 function shNewConfirm(){ if(confirm('Start a new card? Unsaved changes will be lost.')) shNew(); }
 function startNewShare(){ shNew(); showView('share'); }
-function shDuplicate(){ SH.id=null; SH.num=autoGS=nextGS(); SH.date=today_(); shFillForm(); toast('Duplicated. Save to keep it.','ok'); }
+function shDuplicate(){ SH.id=null; SH.num=autoGS=nextGS(); SH.date=SH.paidOn=today_(); SH.done=false; SH.method=''; shFillForm(); toast('Duplicated. Save to keep it.','ok'); }
+// closes this payment and prepares the card for the following installment
+async function shNextPayment(){
+  if(makingImages||savingShare) return;
+  const on=SH.campaigns.filter(c=>c.on);
+  if(!on.some(c=>statesOf(c).includes('later'))) return toast('There are no more installments on this card','err');
+  const t=shTotals();
+  if(!SH.done&&t.now>0&&!confirm(`Mark ${fmt(t.now)} as paid and start the next payment?`)) return;
+  if(t.now>0) SH.done=true;
+  await shSave();
+  const next=JSON.parse(JSON.stringify(SH));
+  next.campaigns.forEach((c,i)=>{
+    if(!c.on) return;
+    const r=shCalcCamp(SH.campaigns[i]), typed=has(c.beforeOv)||has(c.nowOv), st=statesOf(c).map(x=>x==='now'?'before':x);
+    const k=st.indexOf('later'); if(k>=0) st[k]='now';
+    c.st=st; c.beforeOv=typed?r.before+r.now:''; c.nowOv='';
+  });
+  SH=Object.assign(next,{id:null,num:nextGS(),date:today_(),paidOn:today_(),done:false,method:'',period:''});
+  autoGS=SH.num; shFillForm();
+  toast(`Next payment ready as ${SH.num}`,'ok');
+}
 let savingShare=false;
 async function shSave(){
   if(savingShare) return;
@@ -2509,7 +2580,7 @@ async function shSaveNow(){
     SH.id=Date.now().toString(); CTR.revshare=(CTR.revshare||1)+1;
   }
   const rec={id:SH.id,docType:'revshare',mainNum:SH.num,campNum:SH.campaigns.map(c=>c.ref).filter(Boolean).join(', '),
-    clientName:SH.gym,final:t.total,bal:t.due,payStatus:shStatus(t),share:JSON.parse(JSON.stringify(SH)),
+    clientName:SH.gym,final:t.total,bal:SH.done?0:t.now,payStatus:shStatus(t),share:JSON.parse(JSON.stringify(SH)),
     createdAt:idx<0?now:DOCS[idx].createdAt,updatedAt:now};
   if(idx<0) DOCS.unshift(rec); else DOCS[idx]=rec;
   saveLocal(); shFillForm();
@@ -2519,6 +2590,7 @@ async function shSaveNow(){
 function shLoad(rec){
   const base=shBlank(), saved=JSON.parse(JSON.stringify(rec.share||{}));
   SH=Object.assign(base,saved,{id:rec.id,show:{...base.show,...saved.show}});
+  SH.campaigns.forEach(shUpgrade);
   shFillForm(); showView('share');
 }
 const clean = s => (s||'').replace(/[^a-zA-Z0-9\s\-]/g,'').trim();
