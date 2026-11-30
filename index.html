@@ -544,6 +544,36 @@ body{font-family:'Inter',sans-serif;background:#e2e2e2;color:var(--black);font-s
 }
 
 .inv-sheet .qt-sched th.ra{text-align:right;}
+.iv-top{display:grid;grid-template-columns:1fr 1fr 1.15fr;gap:10px;margin-top:12px;}
+.iv-stat{border:1px solid var(--rule);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;}
+.iv-stat span{font-size:10px;font-weight:600;color:var(--dim);}
+.iv-stat strong{font:800 26px/1.2 'Archivo','Inter',sans-serif;margin:3px 0;}
+.iv-stat small{font-size:9px;color:var(--dim);margin-top:auto;}
+.iv-stat.in strong{color:var(--green);}
+.iv-meter{height:5px;border-radius:3px;background:#e6e8ec;margin:2px 0 6px;overflow:hidden;}
+.iv-meter i{display:block;height:100%;background:var(--green);}
+.iv-stat.net{background:var(--ink);border-color:var(--ink);color:#fff;}
+.iv-stat.net span,.iv-stat.net small{color:#b9bec9;}
+.iv-stat.net strong{font-size:30px;color:#4ade80;}
+.iv-stat.net.short{background:var(--red);border-color:var(--red);}
+.iv-stat.net.short span,.iv-stat.net.short small,.iv-stat.net.short strong{color:#fff;}
+.iv-flow{border:1px solid var(--rule);border-radius:10px;padding:6px 14px;break-inside:avoid;}
+.iv-row{display:grid;grid-template-columns:9px 1fr 44px 110px;gap:9px;align-items:center;font-size:11px;padding:4px 0;}
+.iv-row i{width:9px;height:9px;border-radius:3px;}
+.iv-row em{font-style:normal;font-size:9.5px;color:var(--dim);text-align:right;}
+.iv-row b{text-align:right;}
+.iv-row.start{font-weight:700;}
+.iv-row.start i,.iv-row.total i{visibility:hidden;}
+.iv-row.gym i,.iv-bar .gym{background:#f0a21c;}
+.iv-row.exp i,.iv-bar .exp{background:var(--red);}
+.iv-row.total{border-top:1.5px solid var(--ink);margin-top:3px;padding-top:7px;font-weight:800;font-size:13px;}
+.iv-row.total.left i{visibility:visible;background:var(--green);}
+.iv-row.total.left b{color:var(--green);}
+.iv-row.total.short b{color:var(--red);}
+.iv-bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:#e6e8ec;margin:3px 0 5px;}
+.iv-bar i{display:block;height:100%;}
+.iv-bar .left{background:var(--green);}
+.inv-sheet .qt-sched td.got{color:var(--green);}
 .inv-sheet .dp>.dp-meta{flex-basis:290px;}
 .inv-sheet .qt-sched td small{display:block;font-size:8.5px;color:var(--dim);font-weight:400;}
 .inv-sheet .qt-sched .neg{color:var(--red);}
@@ -2767,14 +2797,14 @@ window.addEventListener('beforeprint',()=>{
 // ══════════════════════════════════════
 // INVESTOR SHEET
 // ══════════════════════════════════════
-const IV_TOGGLES = {logo:'Logo', preparedFor:'Prepared for', headline:'Profit band', summary:'Profit summary',
-  campaigns:'Campaign table', names:'Client names', gym:'Gym share column', expenses:'Expense table',
-  note:'Note', signatory:'Signature line', footer:'Footer'};
+const IV_TOGGLES = {logo:'Logo', preparedFor:'Prepared for', headline:'Top figures', flow:'Money left breakdown',
+  campaigns:'Campaign table', names:'Client names', gymCols:'Gym share column', expenses:'Expense list',
+  projection:'Expected after full collection', note:'Note', signatory:'Signature line', footer:'Footer'};
 const IV_CATS = ['Screens & hardware','Installation','Internet','Salaries','Marketing','Creative','Rent','Travel','Software','Other'];
 let IV, autoIS='', ivTouched=false;
 
 function ivBlank(){
-  const show={}; Object.keys(IV_TOGGLES).forEach(k=>show[k]=true);
+  const show={}; Object.keys(IV_TOGGLES).forEach(k=>show[k]=true); show.gymCols=show.projection=false;
   return {id:null,num:nextNo('investor'),date:today_(),title:'Investor report',preparedFor:'',from:'',to:'',pct:20,
     note:'',footer:'Management figures, not audited. Amounts exclude GST and creative fees.',show,campaigns:[],expenses:[]};
 }
@@ -2808,14 +2838,14 @@ function ivFromDocs(){
     const confirmed=of('invoice').length||of('receipt').length||ratio>0||docs.some(d=>['Approved','Active','Completed'].includes(d.campStatus));
     if(!confirmed) continue;
     rows.push({key,on:true,manual:false,name:main.clientName||'',ref:main.campNum||'',date:main.startDate||main.docDate||'',
-      autoValue:value,autoReceived:Math.round(value*ratio),value:'',received:'',gym:''});
+      autoValue:value,autoReceived:Math.round(value*ratio),value:'',received:'',gym:'',gymPaid:''});
   }
   return rows.sort((a,b)=>a.date.localeCompare(b.date));
 }
 // refreshes saved-document figures while keeping anything typed by hand
 function ivPull(announce){
   const fresh=ivFromDocs(), old=new Map(IV.campaigns.filter(c=>!c.manual).map(c=>[c.key,c]));
-  const rows=fresh.map(f=>{ const o=old.get(f.key); return o?{...f,on:o.on,value:o.value,received:o.received,gym:o.gym}:f; });
+  const rows=fresh.map(f=>{ const o=old.get(f.key); return o?{...f,on:o.on,value:o.value,received:o.received,gym:o.gym,gymPaid:o.gymPaid??''}:f; });
   const have=new Set(fresh.map(f=>f.key));
   // keep rows whose documents are gone, and rows added by hand
   IV.campaigns=[...rows,...IV.campaigns.filter(c=>c.manual||!have.has(c.key))];
@@ -2828,8 +2858,8 @@ function ivCalcCamp(c){
   const value=Math.round(has(c.value)?num(c.value):num(c.autoValue));
   const received=Math.round(has(c.received)?num(c.received):num(c.autoReceived));
   const gym=Math.round(has(c.gym)?num(c.gym):value*num(IV.pct)/100);
-  // gym share that goes with the money already collected
-  const gymOnReceived=value>0?Math.round(gym*Math.min(1,received/value)):0;
+  // gym share taken from the money already collected (typed amount wins)
+  const gymOnReceived=has(c.gymPaid)?Math.round(num(c.gymPaid)):value>0?Math.round(gym*Math.min(1,received/value)):0;
   return {value,received,pending:Math.max(0,value-received),gym,gymOnReceived};
 }
 function ivTotals(){
@@ -2856,7 +2886,8 @@ function ivRenderRows(){
       <div class="camp-body">
         <div class="r2">${field('campaigns',i,'name','Client')}${field('campaigns',i,'ref','Campaign ID')}</div>
         <div class="r2">${field('campaigns',i,'value','Value (₹)',n)}${field('campaigns',i,'received','Received (₹)',n)}</div>
-        <div class="r2">${field('campaigns',i,'gym','Gym share (₹)',n)}${field('campaigns',i,'date','Date','type="date"')}</div>
+        <div class="r2">${field('campaigns',i,'gym','Full gym share (₹)',n)}${field('campaigns',i,'gymPaid','Gym share from received (₹)',n)}</div>
+        ${field('campaigns',i,'date','Date','type="date"')}
         <div class="camp-calc" id="ivCalc${i}"></div>
       </div>
     </div>`).join('')||'<div class="hint" style="margin:0 0 8px;">No campaigns yet. Save an invoice or receipt, or add one by hand.</div>';
@@ -2886,7 +2917,7 @@ function ivOnInput(e){
   if(d.k==='name') document.getElementById((d.l==='campaigns'?'ivName':'ivExpName')+d.i).textContent=val||(d.l==='campaigns'?'Campaign ':'Expense ')+(+d.i+1);
   ivRender();
 }
-function ivAddCamp(){ ivTouched=true; IV.campaigns.push({key:'m'+Date.now(),on:true,manual:true,name:'',ref:'',date:'',autoValue:0,autoReceived:0,value:'',received:'',gym:''}); ivRenderRows(); ivRender(); }
+function ivAddCamp(){ ivTouched=true; IV.campaigns.push({key:'m'+Date.now(),on:true,manual:true,name:'',ref:'',date:'',autoValue:0,autoReceived:0,value:'',received:'',gym:'',gymPaid:''}); ivRenderRows(); ivRender(); }
 function ivAddExp(){ ivTouched=true; IV.expenses.push({name:'',cat:'Other',amount:'',date:''}); ivRenderRows(); ivRender(); document.querySelector(`[data-l="expenses"][data-i="${IV.expenses.length-1}"][data-k="name"]`).focus(); }
 function ivDel(list,i){
   const x=IV[list][i];
@@ -2902,16 +2933,17 @@ function ivRender(){
   IV.campaigns.forEach((c,i)=>{
     const el=document.getElementById('ivCalc'+i); if(!el) return;
     const r=ivCalcCamp(c);
-    el.innerHTML=`Pending ${fmt(r.pending)} · After gym share <b>${money(r.value-r.gym)}</b>${inPeriod(c)?'':'<br><b>Outside the report dates, not counted</b>'}`;
+    el.innerHTML=`To receive ${fmt(r.pending)} · Left from received after gym share <b>${money(r.received-r.gymOnReceived)}</b>${inPeriod(c)?'':'<br><b>Outside the report dates, not counted</b>'}`;
     const set=(k,v)=>{ const f=document.querySelector(`#ivCamps [data-i="${i}"][data-k="${k}"]`); if(f) f.placeholder=v; };
-    set('value',num(c.autoValue)); set('received',num(c.autoReceived)); set('gym',Math.round(r.value*num(IV.pct)/100));
+    set('value',num(c.autoValue)); set('received',num(c.autoReceived)); set('gym',Math.round(r.value*num(IV.pct)/100)); set('gymPaid',r.gymOnReceived);
   });
   IV.expenses.forEach((x,i)=>{ const el=document.getElementById('ivExpHint'+i); if(el) el.textContent=inPeriod(x)?'':'Outside the report dates, not counted'; });
 
   const src=logoSrc();
   const period=IV.from||IV.to?`${IV.from?fmtDate(IV.from):'Start'} to ${IV.to?fmtDate(IV.to):fmtDate(IV.date)}`:'All campaigns to date';
   const dm=(k,v)=>`<div class="dm"><span>${k}</span><b>${v}</b></div>`;
-  const neg=n=>n<0?' class="neg"':'';
+  const short=t.cash<0, pctIn=t.value>0?Math.min(100,Math.round(t.received/t.value*100)):0;
+  const name=(c,i)=>esc(S.names&&c.name?c.name:'Campaign '+(i+1));
   let h=`<div class="dh">
     ${S.logo?(src?`<img class="dh-logo" src="${src}" alt="${esc(CO.brand)}">`:`<div class="dh-brand">${esc(CO.brand)}</div>`):'<div></div>'}
     <div class="dh-title"><h2>${esc(IV.title||'Investor report')}</h2><div class="dh-no">${esc(IV.num)}</div></div>
@@ -2920,34 +2952,40 @@ function ivRender(){
     <div>${S.preparedFor&&IV.preparedFor?`<div class="dp-lbl">Prepared for</div><div class="dp-name">${esc(IV.preparedFor)}</div>`:`<div class="dp-lbl">Prepared by</div><div class="dp-name">${esc(CO.brand)}</div>`}<div class="dp-sub">${esc(CO.legal)}</div></div>
     <div class="dp-meta">${dm('Report date',fmtDate(IV.date))}${dm('Period',period)}${dm('Campaigns',t.camps.length)}</div>
   </div>`;
-  if(S.headline) h+=`<div class="inv-amount-band">
-    <div class="iab-item"><div class="iab-lbl">Campaign revenue</div><div class="iab-val">${fmt(t.value)}</div></div>
-    <div class="iab-item"><div class="iab-lbl">Cash left so far</div><div class="iab-val ${t.cash<0?'':'green'}">${money(t.cash)}</div></div>
-    <div class="iab-item"><div class="iab-lbl">Net ${t.net<0?'loss':'profit'}${t.value>0?`, ${Math.round(t.net/t.value*100)}% margin`:''}</div><div class="iab-val">${money(t.net)}</div></div>
+  if(S.headline) h+=`<div class="iv-top">
+    <div class="iv-stat in"><span>Received till now</span><strong>${fmt(t.received)}</strong><div class="iv-meter"><i style="width:${pctIn}%"></i></div><small>${pctIn}% of ${fmt(t.value)} total campaign value</small></div>
+    <div class="iv-stat"><span>Yet to receive</span><strong>${fmt(t.pending)}</strong><small>from ${t.camps.filter(c=>ivCalcCamp(c).pending>0).length} campaign(s)</small></div>
+    <div class="iv-stat net${short?' short':''}"><span>${short?'Shortfall till now':'Net left till now'}</span><strong>${money(t.cash)}</strong><small>after gym share and expenses</small></div>
   </div>`;
-  if(S.summary){
-    const row=(l,a,b,cls='')=>`<tr class="${cls}"><td>${l}</td><td class="ra">${a}</td><td class="ra">${b}</td></tr>`;
-    h+=`<div class="doc-sec-lbl">Profit summary</div><table class="qt-sched">
-      <tr><th></th><th class="ra">All campaigns</th><th class="ra">Collected so far</th></tr>
-      ${row('Campaign revenue',fmt(t.value),fmt(t.received))}
-      ${row('Less gym share',money(-t.gym),money(-t.gymOnReceived))}
-      ${row('Less expenses',money(-t.expenses),money(-t.expenses))}
-      ${row('Net left',`<span${neg(t.net)}>${money(t.net)}</span>`,`<span${neg(t.cash)}>${money(t.cash)}</span>`,'tot')}
-    </table>
-    <div class="doc-creative">Still to be collected from clients: <b>${fmt(t.pending)}</b></div>`;
+  if(S.flow){
+    // the bar splits whichever is larger: money received, or money going out
+    const base=Math.max(t.received,t.gymOnReceived+t.expenses,1), w=v=>(Math.max(0,v)/base*100).toFixed(2);
+    const of=v=>t.received>0&&t.cash>=0?Math.round(v/t.received*100)+'%':'—';
+    const row=(cls,l,v,p)=>`<div class="iv-row ${cls}"><i></i><span>${l}</span><em>${p}</em><b>${v}</b></div>`;
+    h+=`<div class="doc-sec-lbl">What is left from the money received</div>
+    <div class="iv-flow">
+      ${row('start','Received from clients',fmt(t.received),'')}
+      <div class="iv-bar"><i class="gym" style="width:${w(t.gymOnReceived)}%"></i><i class="exp" style="width:${w(t.expenses)}%"></i><i class="left" style="width:${w(t.cash)}%"></i></div>
+      ${row('gym','Less gym share on this money',money(-t.gymOnReceived),of(t.gymOnReceived))}
+      ${row('exp','Less expenses',money(-t.expenses),of(t.expenses))}
+      ${row('total'+(short?' short':' left'),short?'Shortfall (spent more than received)':'Net left till now',money(t.cash),short?'':of(t.cash))}
+    </div>`;
+  }
+  if(S.expenses){
+    h+=`<div class="doc-sec-lbl">Expenses</div>`;
+    h+=t.exps.length?`<table class="qt-sched iv-table"><thead><tr><th>Expense</th><th>Category</th><th>Date</th><th class="ra">Amount</th></tr></thead><tbody>
+      ${t.exps.map((x,i)=>`<tr><td><b>${esc(x.name||'Expense '+(i+1))}</b></td><td>${esc(x.cat)}</td><td>${x.date?fmtDate(x.date):'—'}</td><td class="ra">${fmt(num(x.amount))}</td></tr>`).join('')}
+      <tr class="tot"><td colspan="3">Total expenses</td><td class="ra">${fmt(t.expenses)}</td></tr></tbody></table>`:'<div class="doc-creative">No expenses recorded for this period.</div>';
   }
   if(S.campaigns){
-    h+=`<div class="doc-sec-lbl">Campaigns and payments</div>`;
-    h+=t.camps.length?`<table class="qt-sched iv-table"><thead><tr><th>Campaign</th><th class="ra">Value</th><th class="ra">Received</th><th class="ra">Pending</th>${S.gym?'<th class="ra">Gym share</th><th class="ra">After share</th>':''}</tr></thead><tbody>
-      ${t.camps.map((c,i)=>{ const r=ivCalcCamp(c); return `<tr><td><b>${esc(S.names?c.name||'Campaign '+(i+1):'Campaign '+(i+1))}</b><small>${[S.names?esc(c.ref):'',c.date?fmtDate(c.date):''].filter(Boolean).join(' · ')}</small></td><td class="ra">${fmt(r.value)}</td><td class="ra">${fmt(r.received)}</td><td class="ra">${fmt(r.pending)}</td>${S.gym?`<td class="ra">${fmt(r.gym)}</td><td class="ra">${money(r.value-r.gym)}</td>`:''}</tr>`; }).join('')}
-      <tr class="tot"><td>Total</td><td class="ra">${fmt(t.value)}</td><td class="ra">${fmt(t.received)}</td><td class="ra">${fmt(t.pending)}</td>${S.gym?`<td class="ra">${fmt(t.gym)}</td><td class="ra">${money(t.value-t.gym)}</td>`:''}</tr>
+    const G=S.gymCols;
+    h+=`<div class="doc-sec-lbl">Campaign payments</div>`;
+    h+=t.camps.length?`<table class="qt-sched iv-table"><thead><tr><th>Campaign</th><th class="ra">Total</th><th class="ra">Received</th><th class="ra">Yet to receive</th>${G?'<th class="ra">Gym share on received</th>':''}</tr></thead><tbody>
+      ${t.camps.map((c,i)=>{ const r=ivCalcCamp(c); return `<tr><td><b>${name(c,i)}</b><small>${[S.names?esc(c.ref):'',c.date?fmtDate(c.date):''].filter(Boolean).join(' · ')}</small></td><td class="ra">${fmt(r.value)}</td><td class="ra got">${fmt(r.received)}</td><td class="ra">${r.pending?fmt(r.pending):'<span class="sched-paid">PAID</span>'}</td>${G?`<td class="ra">${fmt(r.gymOnReceived)}</td>`:''}</tr>`; }).join('')}
+      <tr class="tot"><td>Total</td><td class="ra">${fmt(t.value)}</td><td class="ra got">${fmt(t.received)}</td><td class="ra">${fmt(t.pending)}</td>${G?`<td class="ra">${fmt(t.gymOnReceived)}</td>`:''}</tr>
     </tbody></table>`:'<div class="doc-creative">No campaigns in this report.</div>';
   }
-  if(S.expenses&&t.exps.length){
-    h+=`<div class="doc-sec-lbl">Expenses</div><table class="qt-sched iv-table"><thead><tr><th>Expense</th><th>Category</th><th>Date</th><th class="ra">Amount</th></tr></thead><tbody>
-      ${t.exps.map((x,i)=>`<tr><td><b>${esc(x.name||'Expense '+(i+1))}</b></td><td>${esc(x.cat)}</td><td>${x.date?fmtDate(x.date):'—'}</td><td class="ra">${fmt(num(x.amount))}</td></tr>`).join('')}
-      <tr class="tot"><td colspan="3">Total expenses</td><td class="ra">${fmt(t.expenses)}</td></tr></tbody></table>`;
-  }
+  if(S.projection) h+=`<div class="doc-creative">Expected once ${fmt(t.pending)} is collected: ${money(t.value)} revenue − ${fmt(t.gym)} gym share − ${fmt(t.expenses)} expenses so far = <b>${money(t.net)}</b></div>`;
   if(S.note&&IV.note.trim()) h+=`<div class="doc-notes">${esc(IV.note).replace(/\n/g,'<br>')}</div>`;
   h+=`<div class="doc-footer"><div class="footer-info">${S.footer?`<b>${esc(CO.legal)}</b><br>${esc(IV.footer)}<br>${[CO.phone,CO.email].filter(Boolean).map(esc).join(' | ')}`:''}</div>
     ${S.signatory?`<div><div class="sig-space"></div><div class="sig-line"></div><div class="sig-lbl">${CO.signatory?esc(CO.signatory)+'<br>':''}Authorized Signatory<br>For ${esc(CO.legal)}</div></div>`:''}</div>`;
@@ -2977,7 +3015,7 @@ async function ivSave(){
       IV.id=Date.now().toString(); CTR.investor=(CTR.investor||1)+1;
     }
     const rec={id:IV.id,docType:'investor',mainNum:IV.num,campNum:'',clientName:IV.preparedFor||IV.title,
-      final:ivTotals().net,bal:0,payStatus:'',sheet:JSON.parse(JSON.stringify(IV)),
+      final:ivTotals().cash,bal:0,payStatus:'',sheet:JSON.parse(JSON.stringify(IV)),
       createdAt:idx<0?now:DOCS[idx].createdAt,updatedAt:now};
     if(idx<0) DOCS.unshift(rec); else DOCS[idx]=rec;
     saveLocal(); ivFill();
