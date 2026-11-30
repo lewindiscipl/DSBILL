@@ -83,6 +83,7 @@ body{font-family:'Inter',sans-serif;background:#e2e2e2;color:var(--black);font-s
 .pill-inv{background:var(--blue-bg);color:var(--blue);}
 .pill-rcp{background:var(--green-bg);color:var(--green);}
 .pill-gs{background:var(--red-bg);color:#a50d26;}
+.pill-iv{background:#e7ecff;color:#2a3d99;}
 .pill-paid{background:var(--green-bg);color:var(--green);}
 .pill-partial{background:var(--orange-bg);color:var(--orange);}
 .pill-unpaid{background:var(--red-bg);color:var(--red);}
@@ -409,6 +410,7 @@ body{font-family:'Inter',sans-serif;background:#e2e2e2;color:var(--black);font-s
   .board-new button{border:0;border-radius:10px;background:#fff;color:var(--ink);padding:16px 12px;text-align:left;font:700 12.5px 'Inter',sans-serif;cursor:pointer;transition:transform .15s;}
   .board-new button small{display:block;font-weight:500;font-size:10.5px;color:var(--muted);margin-bottom:2px;}
   .board-new button:hover{transform:translateY(-2px);}
+  .board-new button:last-child:nth-child(odd){grid-column:1/-1;}
 
   .section-head{gap:10px;flex-wrap:wrap;}
   .section-head h2,.page-head h1{font-family:var(--disp);font-stretch:110%;font-size:17px;font-weight:800;}
@@ -541,6 +543,23 @@ body{font-family:'Inter',sans-serif;background:#e2e2e2;color:var(--black);font-s
   #lockErr{font-size:11.5px;color:var(--red);text-align:center;min-height:16px;}
 }
 
+.inv-sheet .qt-sched th.ra{text-align:right;}
+.inv-sheet .dp>.dp-meta{flex-basis:290px;}
+.inv-sheet .qt-sched td small{display:block;font-size:8.5px;color:var(--dim);font-weight:400;}
+.inv-sheet .qt-sched .neg{color:var(--red);}
+.inv-sheet .iv-table td{font-size:10px;}
+.inv-sheet .qt-sched tr{break-inside:avoid;}
+.inv-sheet .dh-title h2{font-size:28px;}
+.inv-sheet .inv-amount-band+.doc-sec-lbl{margin-top:14px;}
+@media print{
+  body[data-view="inv"] #genView{display:none!important;}
+  body[data-view="inv"] #invView{display:block!important;}
+  .inv-sheet.multi{display:block;page:sheet;}
+  .inv-sheet.multi::before{display:none;}
+  .inv-sheet.multi .doc-footer{margin-top:24px;break-inside:avoid;}
+}
+@page sheet{size:A4;margin:10mm 0;}
+
 /* narrow screens */
 @media screen and (max-width:900px){
   body{flex-direction:column-reverse;height:100dvh;}
@@ -548,12 +567,14 @@ body{font-family:'Inter',sans-serif;background:#e2e2e2;color:var(--black);font-s
   .nav{width:100%;flex-direction:row;justify-content:space-around;padding:6px;}
   .nav-logo,.nav-dot{display:none;}
   .nav-btn{height:50px;}
-  #genView.active,#shareView.active{flex-direction:column;overflow-y:auto;}
+  #genView.active,#shareView.active,#invView.active{flex-direction:column;overflow-y:auto;}
   .sb{width:100%;min-width:0;height:auto;flex-shrink:0;overflow:visible;}
   .sb-body{overflow:visible;}
   .preview-area{flex:none;overflow-x:auto;overflow-y:visible;padding:14px 12px;}
   .preview-bar{width:100%;flex-wrap:wrap;}
-  #genView .a4{zoom:var(--a4zoom,1);}
+  #genView .a4,#invView .a4{zoom:var(--a4zoom,1);}
+  .nav-btn{width:auto;flex:1;}
+  .dtab,.dtab-s{font-size:9.5px;}
   .board-screen{grid-template-columns:1fr;background:#1d2029;}
   .board-new{max-width:none;padding:0 16px 18px;}
   .board-main{padding:20px 16px;}
@@ -640,6 +661,7 @@ body{font-family:'Inter',sans-serif;background:#e2e2e2;color:var(--black);font-s
   <button class="nav-btn active" onclick="showView('dash')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
   <button class="nav-btn" onclick="showView('gen');resetForm();"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M12 12v6M9 15h6"/></svg>New doc</button>
   <button class="nav-btn" onclick="openShare()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.4 6.4"/></svg>Gym share</button>
+  <button class="nav-btn" onclick="openInvestor()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6"/></svg>Investor</button>
   <button class="nav-btn" onclick="showView('settings')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Settings</button>
   <button class="nav-btn nav-lock" onclick="lockApp()"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Lock</button>
   <div class="nav-dot" id="navDot" title="Cloud sync status"></div>
@@ -667,6 +689,7 @@ body{font-family:'Inter',sans-serif;background:#e2e2e2;color:var(--black);font-s
           <button onclick="startNew('invoice')"><small>New</small>Invoice</button>
           <button onclick="startNew('receipt')"><small>New</small>Receipt</button>
           <button onclick="startNewShare()"><small>New</small>Gym share card</button>
+          <button onclick="startNewInvestor()"><small>New</small>Investor sheet</button>
         </div>
       </div>
     </div>
@@ -680,7 +703,7 @@ body{font-family:'Inter',sans-serif;background:#e2e2e2;color:var(--black);font-s
     <div class="filter-bar">
       <select class="fsel" id="fType" onchange="renderHistory()">
         <option value="">All Types</option>
-        <option>Quotation</option><option>Invoice</option><option>Receipt</option><option>Gym share</option>
+        <option>Quotation</option><option>Invoice</option><option>Receipt</option><option>Gym share</option><option>Investor</option>
       </select>
       <select class="fsel" id="fStatus" onchange="renderHistory()">
         <option value="">All Payment Status</option>
@@ -704,6 +727,7 @@ body{font-family:'Inter',sans-serif;background:#e2e2e2;color:var(--black);font-s
       <button class="dtab" onclick="setDoc('invoice')">Invoice</button>
       <button class="dtab" onclick="setDoc('receipt')">Receipt</button>
       <button class="dtab-s" onclick="openShare()">Gym share</button>
+      <button class="dtab-s" onclick="openInvestor()">Investor</button>
     </div>
     <div class="sb-body">
 
@@ -904,6 +928,7 @@ body{font-family:'Inter',sans-serif;background:#e2e2e2;color:var(--black);font-s
       <button class="dtab-s" onclick="openDocTab('invoice')">Invoice</button>
       <button class="dtab-s" onclick="openDocTab('receipt')">Receipt</button>
       <button class="dtab-s active">Gym share</button>
+      <button class="dtab-s" onclick="openInvestor()">Investor</button>
     </div>
     <div class="sb-body" id="shForm">
       <div class="sec">
@@ -991,6 +1016,78 @@ body{font-family:'Inter',sans-serif;background:#e2e2e2;color:var(--black);font-s
       <button class="pb-btn primary" onclick="shImage()">Download image</button>
     </div>
     <div class="sc-card" id="shareCard"></div>
+  </div>
+</div>
+
+<!-- ═══ INVESTOR SHEET ═══ -->
+<div class="view" id="invView">
+  <div class="sb">
+    <div class="sb-head">
+      <div class="sb-logo brandmark"></div>
+      <span class="sb-tag">Investor sheet</span>
+    </div>
+    <div class="doc-tabs">
+      <button class="dtab-s" onclick="openDocTab('quotation')">Quotation</button>
+      <button class="dtab-s" onclick="openDocTab('invoice')">Invoice</button>
+      <button class="dtab-s" onclick="openDocTab('receipt')">Receipt</button>
+      <button class="dtab-s" onclick="openShare()">Gym share</button>
+      <button class="dtab-s active">Investor</button>
+    </div>
+    <div class="sb-body" id="ivForm">
+      <div class="sec">
+        <div class="sec-lbl">Report</div>
+        <div class="r2">
+          <div class="f"><label>Report No.</label><input class="num-input" data-s="num"></div>
+          <div class="f"><label>Date</label><input type="date" data-s="date"></div>
+        </div>
+        <div class="f"><label>Title</label><input data-s="title"></div>
+        <div class="f"><label>Prepared for (opt)</label><input data-s="preparedFor" placeholder="Investor name"></div>
+        <div class="r2">
+          <div class="f"><label>From (blank = all)</label><input type="date" data-s="from"></div>
+          <div class="f"><label>To (blank = all)</label><input type="date" data-s="to"></div>
+        </div>
+        <div class="f"><label>Gym share (% of campaign value)</label><input type="number" min="0" step="any" data-s="pct"></div>
+      </div>
+      <div class="sec">
+        <div class="sec-lbl">Campaigns</div>
+        <button class="add-btn" style="margin:0 0 8px;" onclick="ivPull(true)">Update from saved documents</button>
+        <div id="ivCamps"></div>
+        <button class="add-btn" onclick="ivAddCamp()">+ Add campaign by hand</button>
+        <div class="hint">Values exclude GST and creative fees. Unticked campaigns are left out of all totals.</div>
+      </div>
+      <div class="sec">
+        <div class="sec-lbl">Expenses</div>
+        <div id="ivExps"></div>
+        <button class="add-btn" onclick="ivAddExp()">+ Add expense</button>
+      </div>
+      <div class="sec">
+        <div class="sec-lbl">Footer</div>
+        <div class="f"><label>Note to investors (opt)</label><textarea data-s="note"></textarea></div>
+        <div class="f"><label>Closing line</label><input data-s="footer"></div>
+      </div>
+      <div class="sec">
+        <div class="sec-lbl">Show on sheet</div>
+        <div class="sec-toggle-grid" id="ivToggles"></div>
+        <div class="hint">Unticking only hides it. Totals stay the same.</div>
+      </div>
+    </div>
+    <div class="btn-bar">
+      <button class="btn btn-black" onclick="ivSave()">Save sheet</button>
+      <button class="btn btn-red" onclick="ivPrint()">Print / PDF</button>
+      <div class="btn-row3">
+        <button class="btn btn-out" onclick="ivImage()">Image</button>
+        <button class="btn btn-out" onclick="ivDuplicate()">Duplicate</button>
+        <button class="btn btn-out" onclick="ivNewConfirm()">New sheet</button>
+      </div>
+    </div>
+  </div>
+  <div class="preview-area">
+    <div class="preview-bar">
+      <span class="pb-label">Live preview</span>
+      <button class="pb-btn" onclick="ivImage()">Download image</button>
+      <button class="pb-btn primary" onclick="ivPrint()">Print / PDF</button>
+    </div>
+    <div class="a4 inv-sheet" id="invSheet"></div>
   </div>
 </div>
 
@@ -1167,7 +1264,7 @@ async function pullFromCloud(){
 
 // ── NUMBERING ──
 function pad(n){ return String(n).padStart(4,'0'); }
-const PREFIX = {quotation:'QT',invoice:'INV',receipt:'RCP',campaign:'CMP',revshare:'GS'};
+const PREFIX = {quotation:'QT',invoice:'INV',receipt:'RCP',campaign:'CMP',revshare:'GS',investor:'IS'};
 // next number = highest saved number of that kind + 1
 function nextNo(kind){
   const re=new RegExp('^\\s*(?:'+PREFIX[kind]+')?[-\\s]?(\\d+)\\s*$','i');
@@ -1314,9 +1411,9 @@ function fmtDate(d){
 function showView(name){
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
   document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
-  const map={dash:'dashView',gen:'genView',share:'shareView',settings:'settingsView'};
+  const map={dash:'dashView',gen:'genView',share:'shareView',inv:'invView',settings:'settingsView'};
   document.getElementById(map[name]).classList.add('active');
-  document.querySelectorAll('.nav-btn')[['dash','gen','share','settings'].indexOf(name)]?.classList.add('active');
+  document.querySelectorAll('.nav-btn')[['dash','gen','share','inv','settings'].indexOf(name)]?.classList.add('active');
   if(name==='settings') loadSettingsUI();
   if(name==='dash')     renderDashboard();
   if(name==='share')    shRenderImport();
@@ -1872,6 +1969,7 @@ async function saveDocNow(){
 
 function loadDoc(rec){
   if(rec.docType==='revshare') return shLoad(rec);
+  if(rec.docType==='investor') return ivLoad(rec);
   currentId=rec.id;
   docType=rec.docType;
   document.querySelectorAll('.dtab').forEach((b,i)=>b.classList.toggle('active',['quotation','invoice','receipt'][i]===docType));
@@ -1969,7 +2067,7 @@ function renderHistory(){
   const ft=g('fType'), fs=g('fStatus');
   const filtered=DOCS.filter(d=>{
     const mq=!q||[d.clientName,d.mainNum,d.campNum,d.invoiceRef].some(f=>(f||'').toLowerCase().includes(q));
-    const mt=!ft||d.docType===({Quotation:'quotation',Invoice:'invoice',Receipt:'receipt','Gym share':'revshare'})[ft];
+    const mt=!ft||d.docType===({Quotation:'quotation',Invoice:'invoice',Receipt:'receipt','Gym share':'revshare',Investor:'investor'})[ft];
     const ms=!fs||d.payStatus===fs;
     return mq&&mt&&ms;
   });
@@ -1977,20 +2075,20 @@ function renderHistory(){
     document.getElementById('histTable').innerHTML=`<div class="empty-msg">No documents yet. Create your first quotation.</div>`;
     return;
   }
-  const typeLabel={quotation:'Quotation',invoice:'Invoice',receipt:'Receipt',revshare:'Gym share'};
-  const typePill={quotation:'pill-qt',invoice:'pill-inv',receipt:'pill-rcp',revshare:'pill-gs'};
+  const typeLabel={quotation:'Quotation',invoice:'Invoice',receipt:'Receipt',revshare:'Gym share',investor:'Investor'};
+  const typePill={quotation:'pill-qt',invoice:'pill-inv',receipt:'pill-rcp',revshare:'pill-gs',investor:'pill-iv'};
   const psPill={Paid:'pill-paid','Partially Paid':'pill-partial',Unpaid:'pill-unpaid'};
   let html=`<table class="docs-table">
     <tr><th>Number</th><th>Type</th><th>Client / Gym</th><th>Pay Status</th><th>Amount</th><th>Date</th><th></th></tr>`;
   filtered.forEach(d=>{
     const tp=typeLabel[d.docType]||d.docType;
-    const ps=d.payStatus||'Unpaid';
+    const ps=d.docType==='investor'?'—':d.payStatus||'Unpaid';
     html+=`<tr>
       <td class="td-mono">${d.mainNum||'—'}</td>
       <td><span class="pill ${typePill[d.docType]||''}">${tp}</span></td>
       <td class="td-bold">${d.clientName||'—'}</td>
       <td><span class="pill ${psPill[ps]||''}">${ps}</span></td>
-      <td class="td-right">${fmt(d.final||0)}</td>
+      <td class="td-right">${money(d.final||0)}</td>
       <td>${d.createdAt?new Date(d.createdAt).toLocaleDateString('en-IN'):'—'}</td>
       <td class="td-actions">
         <button class="tbl-btn" onclick='loadDoc(${JSON.stringify(d).replace(/'/g,"&#39;")})'>Open</button>
@@ -2029,7 +2127,7 @@ async function saveSettings(){
   saveLocal();
   await pushToCloud();
   toast('Settings saved','ok');
-  applyLogo(); render(); shRender();
+  applyLogo(); render(); shRender(); ivRender();
 }
 
 // ══════════════════════════════════════
@@ -2263,7 +2361,7 @@ function onLogoPick(input){
 }
 async function setLogo(data,msg){
   await cloudReady;
-  CO.logo=data; applyLogo(); render(); shRender();
+  CO.logo=data; applyLogo(); render(); shRender(); ivRender();
   try{ saveLocal(); }catch(e){ toast('Browser storage is full. Logo not saved.','err'); return; }
   toast(msg,'ok');
   await pushToCloud();
@@ -2602,13 +2700,13 @@ function shPrint(){
 function loadScript(src){
   return new Promise((ok,no)=>{ const s=document.createElement('script'); s.src=src; s.onload=ok; s.onerror=()=>{s.remove();no();}; document.head.appendChild(s); });
 }
-async function shCapture(name){
+async function shCapture(name,id='shareCard',width=580){
   if(!window.html2canvas) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
   await document.fonts.ready;
-  const card=document.getElementById('shareCard');
+  const card=document.getElementById(id);
   await Promise.all([...card.querySelectorAll('img')].map(i=>i.decode().catch(()=>{})));
   const canvas=await html2canvas(card,{scale:2,backgroundColor:null,
-    onclone:d=>{ const c=d.getElementById('shareCard'); c.style.boxShadow='none'; c.style.width=c.style.maxWidth='580px'; }});
+    onclone:d=>{ const c=d.getElementById(id); c.style.boxShadow='none'; c.style.zoom=1; c.style.width=c.style.maxWidth=width+'px'; if(id==='invSheet') c.style.fontVariantNumeric='normal'; }});
   const a=document.createElement('a'); a.download=name+'.png'; a.href=canvas.toDataURL('image/png'); a.click();
 }
 const IMG_FAIL='Could not make the image. Check your internet, or use Print / PDF.';
@@ -2666,6 +2764,255 @@ window.addEventListener('beforeprint',()=>{
   c.style.setProperty('--shzoom', h?Math.max(.65,Math.min(1,1040/h)):1);
 });
 
+// ══════════════════════════════════════
+// INVESTOR SHEET
+// ══════════════════════════════════════
+const IV_TOGGLES = {logo:'Logo', preparedFor:'Prepared for', headline:'Profit band', summary:'Profit summary',
+  campaigns:'Campaign table', names:'Client names', gym:'Gym share column', expenses:'Expense table',
+  note:'Note', signatory:'Signature line', footer:'Footer'};
+const IV_CATS = ['Screens & hardware','Installation','Internet','Salaries','Marketing','Creative','Rent','Travel','Software','Other'];
+let IV, autoIS='', ivTouched=false;
+
+function ivBlank(){
+  const show={}; Object.keys(IV_TOGGLES).forEach(k=>show[k]=true);
+  return {id:null,num:nextNo('investor'),date:today_(),title:'Investor report',preparedFor:'',from:'',to:'',pct:20,
+    note:'',footer:'Management figures, not audited. Amounts exclude GST and creative fees.',show,campaigns:[],expenses:[]};
+}
+
+// One row per campaign ID, built from saved documents.
+// A campaign counts once it has an invoice or receipt, money received, or an approved status.
+function ivFromDocs(){
+  const groups=new Map();
+  DOCS.filter(d=>['quotation','invoice','receipt'].includes(d.docType)).forEach(d=>{
+    const k=(d.campNum||'').trim()||d.id;
+    if(!groups.has(k)) groups.set(k,[]);
+    groups.get(k).push(d);
+  });
+  const newest=a=>a.slice().sort((x,y)=>String(y.updatedAt||'').localeCompare(String(x.updatedAt||'')))[0];
+  const feeOf=d=>d.creativeOn?(+d.creativeFee||0):0;
+  const rows=[];
+  for(const [key,docs] of groups){
+    const of=t=>docs.filter(d=>d.docType===t);
+    const main=newest(of('invoice'))||newest(of('quotation'))||newest(docs);
+    if(newest(docs).campStatus==='Cancelled') continue;
+    const value=Math.max(0,(+main.gross||0)-(+main.discount||0));
+    // share of the bill that has been paid (installments, invoice payments or receipts)
+    const billRatios=docs.filter(d=>d.docType!=='receipt').map(d=>{
+      if(d.payStatus==='Paid') return 1;
+      const fee=feeOf(d), billed=(+d.final||0)-fee, got=(+d.recd||0)-(d.creativePaid?fee:0);
+      return billed>0?got/billed:0;
+    });
+    const receipts=of('receipt').reduce((a,d)=>a+(+d.recd||0),0);
+    const total=+main.final||0;
+    const ratio=Math.min(1,Math.max(0,...billRatios,total>0?receipts/total:0));
+    const confirmed=of('invoice').length||of('receipt').length||ratio>0||docs.some(d=>['Approved','Active','Completed'].includes(d.campStatus));
+    if(!confirmed) continue;
+    rows.push({key,on:true,manual:false,name:main.clientName||'',ref:main.campNum||'',date:main.startDate||main.docDate||'',
+      autoValue:value,autoReceived:Math.round(value*ratio),value:'',received:'',gym:''});
+  }
+  return rows.sort((a,b)=>a.date.localeCompare(b.date));
+}
+// refreshes saved-document figures while keeping anything typed by hand
+function ivPull(announce){
+  const fresh=ivFromDocs(), old=new Map(IV.campaigns.filter(c=>!c.manual).map(c=>[c.key,c]));
+  const rows=fresh.map(f=>{ const o=old.get(f.key); return o?{...f,on:o.on,value:o.value,received:o.received,gym:o.gym}:f; });
+  const have=new Set(fresh.map(f=>f.key));
+  // keep rows whose documents are gone, and rows added by hand
+  IV.campaigns=[...rows,...IV.campaigns.filter(c=>c.manual||!have.has(c.key))];
+  ivRenderRows(); ivRender();
+  if(announce){ ivTouched=true; toast(fresh.length?`${fresh.length} campaign${fresh.length>1?'s':''} from saved documents`:'No confirmed campaigns found yet','ok'); }
+}
+
+const inPeriod = x => !x.date || ((!IV.from||x.date>=IV.from)&&(!IV.to||x.date<=IV.to));
+function ivCalcCamp(c){
+  const value=Math.round(has(c.value)?num(c.value):num(c.autoValue));
+  const received=Math.round(has(c.received)?num(c.received):num(c.autoReceived));
+  const gym=Math.round(has(c.gym)?num(c.gym):value*num(IV.pct)/100);
+  // gym share that goes with the money already collected
+  const gymOnReceived=value>0?Math.round(gym*Math.min(1,received/value)):0;
+  return {value,received,pending:Math.max(0,value-received),gym,gymOnReceived};
+}
+function ivTotals(){
+  const camps=IV.campaigns.filter(c=>c.on&&inPeriod(c)), exps=IV.expenses.filter(e=>inPeriod(e));
+  const t={value:0,received:0,pending:0,gym:0,gymOnReceived:0};
+  camps.forEach(c=>{ const r=ivCalcCamp(c); for(const k in t) t[k]+=r[k]; });
+  t.expenses=exps.reduce((a,e)=>a+Math.round(num(e.amount)),0);
+  t.net=t.value-t.gym-t.expenses;
+  t.cash=t.received-t.gymOnReceived-t.expenses;
+  return {...t,camps,exps};
+}
+
+// ── form ──
+function ivRenderRows(){
+  const field=(list,i,k,label,attrs='')=>`<div class="f"><label>${label}</label><input data-l="${list}" data-i="${i}" data-k="${k}" value="${esc(IV[list][i][k])}" ${attrs}></div>`;
+  const n='type="number" min="0" step="any"';
+  document.getElementById('ivCamps').innerHTML=IV.campaigns.map((c,i)=>`
+    <div class="camp${c.on?'':' off'}">
+      <div class="camp-head">
+        <strong id="ivName${i}">${esc(c.name||'Campaign '+(i+1))}</strong>
+        <label><input type="checkbox" data-l="campaigns" data-i="${i}" data-k="on" ${c.on?'checked':''}>Include</label>
+        ${c.manual?`<button onclick="ivDel('campaigns',${i})">Remove</button>`:''}
+      </div>
+      <div class="camp-body">
+        <div class="r2">${field('campaigns',i,'name','Client')}${field('campaigns',i,'ref','Campaign ID')}</div>
+        <div class="r2">${field('campaigns',i,'value','Value (₹)',n)}${field('campaigns',i,'received','Received (₹)',n)}</div>
+        <div class="r2">${field('campaigns',i,'gym','Gym share (₹)',n)}${field('campaigns',i,'date','Date','type="date"')}</div>
+        <div class="camp-calc" id="ivCalc${i}"></div>
+      </div>
+    </div>`).join('')||'<div class="hint" style="margin:0 0 8px;">No campaigns yet. Save an invoice or receipt, or add one by hand.</div>';
+  document.getElementById('ivExps').innerHTML=IV.expenses.map((e,i)=>`
+    <div class="camp">
+      <div class="camp-head"><strong id="ivExpName${i}">${esc(e.name||'Expense '+(i+1))}</strong><button onclick="ivDel('expenses',${i})">Remove</button></div>
+      <div class="camp-body">
+        <div class="r2">${field('expenses',i,'name','Expense')}<div class="f"><label>Category</label><select data-l="expenses" data-i="${i}" data-k="cat">${IV_CATS.map(x=>`<option ${e.cat===x?'selected':''}>${esc(x)}</option>`).join('')}</select></div></div>
+        <div class="r2">${field('expenses',i,'amount','Amount (₹)',n)}${field('expenses',i,'date','Date (opt)','type="date"')}</div>
+        <div class="hint" id="ivExpHint${i}" style="margin:0;"></div>
+      </div>
+    </div>`).join('')||'<div class="hint" style="margin:0 0 8px;">No expenses added.</div>';
+}
+function ivFill(){
+  document.querySelectorAll('#ivForm [data-s]').forEach(el=>el.value=IV[el.dataset.s]??'');
+  document.getElementById('ivToggles').innerHTML=Object.entries(IV_TOGGLES).map(([k,t])=>`<label class="sec-toggle-row"><input type="checkbox" data-t="${k}" ${IV.show[k]?'checked':''}>${t}</label>`).join('');
+  ivRenderRows(); ivRender();
+}
+function ivOnInput(e){
+  const el=e.target, d=el.dataset, val=el.type==='checkbox'?el.checked:el.value;
+  if(d.s) IV[d.s]=val;
+  else if(d.t) IV.show[d.t]=val;
+  else if(d.l) IV[d.l][d.i][d.k]=val;
+  else return;
+  ivTouched=true;
+  if(d.k==='on') ivRenderRows();
+  if(d.k==='name') document.getElementById((d.l==='campaigns'?'ivName':'ivExpName')+d.i).textContent=val||(d.l==='campaigns'?'Campaign ':'Expense ')+(+d.i+1);
+  ivRender();
+}
+function ivAddCamp(){ ivTouched=true; IV.campaigns.push({key:'m'+Date.now(),on:true,manual:true,name:'',ref:'',date:'',autoValue:0,autoReceived:0,value:'',received:'',gym:''}); ivRenderRows(); ivRender(); }
+function ivAddExp(){ ivTouched=true; IV.expenses.push({name:'',cat:'Other',amount:'',date:''}); ivRenderRows(); ivRender(); document.querySelector(`[data-l="expenses"][data-i="${IV.expenses.length-1}"][data-k="name"]`).focus(); }
+function ivDel(list,i){
+  const x=IV[list][i];
+  if((x.name||x.amount||x.value)&&!confirm('Remove this from the sheet?')) return;
+  ivTouched=true; IV[list].splice(i,1); ivRenderRows(); ivRender();
+}
+
+// ── sheet preview ──
+const money = n => (n<0?'−':'')+fmt(Math.abs(n));
+function ivRender(){
+  if(!IV) return;
+  const S=IV.show, t=ivTotals();
+  IV.campaigns.forEach((c,i)=>{
+    const el=document.getElementById('ivCalc'+i); if(!el) return;
+    const r=ivCalcCamp(c);
+    el.innerHTML=`Pending ${fmt(r.pending)} · After gym share <b>${money(r.value-r.gym)}</b>${inPeriod(c)?'':'<br><b>Outside the report dates, not counted</b>'}`;
+    const set=(k,v)=>{ const f=document.querySelector(`#ivCamps [data-i="${i}"][data-k="${k}"]`); if(f) f.placeholder=v; };
+    set('value',num(c.autoValue)); set('received',num(c.autoReceived)); set('gym',Math.round(r.value*num(IV.pct)/100));
+  });
+  IV.expenses.forEach((x,i)=>{ const el=document.getElementById('ivExpHint'+i); if(el) el.textContent=inPeriod(x)?'':'Outside the report dates, not counted'; });
+
+  const src=logoSrc();
+  const period=IV.from||IV.to?`${IV.from?fmtDate(IV.from):'Start'} to ${IV.to?fmtDate(IV.to):fmtDate(IV.date)}`:'All campaigns to date';
+  const dm=(k,v)=>`<div class="dm"><span>${k}</span><b>${v}</b></div>`;
+  const neg=n=>n<0?' class="neg"':'';
+  let h=`<div class="dh">
+    ${S.logo?(src?`<img class="dh-logo" src="${src}" alt="${esc(CO.brand)}">`:`<div class="dh-brand">${esc(CO.brand)}</div>`):'<div></div>'}
+    <div class="dh-title"><h2>${esc(IV.title||'Investor report')}</h2><div class="dh-no">${esc(IV.num)}</div></div>
+  </div>
+  <div class="dp">
+    <div>${S.preparedFor&&IV.preparedFor?`<div class="dp-lbl">Prepared for</div><div class="dp-name">${esc(IV.preparedFor)}</div>`:`<div class="dp-lbl">Prepared by</div><div class="dp-name">${esc(CO.brand)}</div>`}<div class="dp-sub">${esc(CO.legal)}</div></div>
+    <div class="dp-meta">${dm('Report date',fmtDate(IV.date))}${dm('Period',period)}${dm('Campaigns',t.camps.length)}</div>
+  </div>`;
+  if(S.headline) h+=`<div class="inv-amount-band">
+    <div class="iab-item"><div class="iab-lbl">Campaign revenue</div><div class="iab-val">${fmt(t.value)}</div></div>
+    <div class="iab-item"><div class="iab-lbl">Cash left so far</div><div class="iab-val ${t.cash<0?'':'green'}">${money(t.cash)}</div></div>
+    <div class="iab-item"><div class="iab-lbl">Net ${t.net<0?'loss':'profit'}${t.value>0?`, ${Math.round(t.net/t.value*100)}% margin`:''}</div><div class="iab-val">${money(t.net)}</div></div>
+  </div>`;
+  if(S.summary){
+    const row=(l,a,b,cls='')=>`<tr class="${cls}"><td>${l}</td><td class="ra">${a}</td><td class="ra">${b}</td></tr>`;
+    h+=`<div class="doc-sec-lbl">Profit summary</div><table class="qt-sched">
+      <tr><th></th><th class="ra">All campaigns</th><th class="ra">Collected so far</th></tr>
+      ${row('Campaign revenue',fmt(t.value),fmt(t.received))}
+      ${row('Less gym share',money(-t.gym),money(-t.gymOnReceived))}
+      ${row('Less expenses',money(-t.expenses),money(-t.expenses))}
+      ${row('Net left',`<span${neg(t.net)}>${money(t.net)}</span>`,`<span${neg(t.cash)}>${money(t.cash)}</span>`,'tot')}
+    </table>
+    <div class="doc-creative">Still to be collected from clients: <b>${fmt(t.pending)}</b></div>`;
+  }
+  if(S.campaigns){
+    h+=`<div class="doc-sec-lbl">Campaigns and payments</div>`;
+    h+=t.camps.length?`<table class="qt-sched iv-table"><thead><tr><th>Campaign</th><th class="ra">Value</th><th class="ra">Received</th><th class="ra">Pending</th>${S.gym?'<th class="ra">Gym share</th><th class="ra">After share</th>':''}</tr></thead><tbody>
+      ${t.camps.map((c,i)=>{ const r=ivCalcCamp(c); return `<tr><td><b>${esc(S.names?c.name||'Campaign '+(i+1):'Campaign '+(i+1))}</b><small>${[S.names?esc(c.ref):'',c.date?fmtDate(c.date):''].filter(Boolean).join(' · ')}</small></td><td class="ra">${fmt(r.value)}</td><td class="ra">${fmt(r.received)}</td><td class="ra">${fmt(r.pending)}</td>${S.gym?`<td class="ra">${fmt(r.gym)}</td><td class="ra">${money(r.value-r.gym)}</td>`:''}</tr>`; }).join('')}
+      <tr class="tot"><td>Total</td><td class="ra">${fmt(t.value)}</td><td class="ra">${fmt(t.received)}</td><td class="ra">${fmt(t.pending)}</td>${S.gym?`<td class="ra">${fmt(t.gym)}</td><td class="ra">${money(t.value-t.gym)}</td>`:''}</tr>
+    </tbody></table>`:'<div class="doc-creative">No campaigns in this report.</div>';
+  }
+  if(S.expenses&&t.exps.length){
+    h+=`<div class="doc-sec-lbl">Expenses</div><table class="qt-sched iv-table"><thead><tr><th>Expense</th><th>Category</th><th>Date</th><th class="ra">Amount</th></tr></thead><tbody>
+      ${t.exps.map((x,i)=>`<tr><td><b>${esc(x.name||'Expense '+(i+1))}</b></td><td>${esc(x.cat)}</td><td>${x.date?fmtDate(x.date):'—'}</td><td class="ra">${fmt(num(x.amount))}</td></tr>`).join('')}
+      <tr class="tot"><td colspan="3">Total expenses</td><td class="ra">${fmt(t.expenses)}</td></tr></tbody></table>`;
+  }
+  if(S.note&&IV.note.trim()) h+=`<div class="doc-notes">${esc(IV.note).replace(/\n/g,'<br>')}</div>`;
+  h+=`<div class="doc-footer"><div class="footer-info">${S.footer?`<b>${esc(CO.legal)}</b><br>${esc(IV.footer)}<br>${[CO.phone,CO.email].filter(Boolean).map(esc).join(' | ')}`:''}</div>
+    ${S.signatory?`<div><div class="sig-space"></div><div class="sig-line"></div><div class="sig-lbl">${CO.signatory?esc(CO.signatory)+'<br>':''}Authorized Signatory<br>For ${esc(CO.legal)}</div></div>`:''}</div>`;
+  document.getElementById('invSheet').innerHTML=h;
+}
+
+// ── actions ──
+function ivNew(){ IV=ivBlank(); autoIS=IV.num; ivTouched=false; IV.campaigns=ivFromDocs(); ivFill(); }
+function ivNewConfirm(){ if(confirm('Start a new sheet? Unsaved changes will be lost.')) ivNew(); }
+function openInvestor(){
+  showView('inv');
+  // an untouched new sheet always reflects the latest documents
+  if(!IV||(!IV.id&&!ivTouched)) ivNew(); else ivRender();
+}
+function startNewInvestor(){ ivNew(); showView('inv'); }
+function ivDuplicate(){ IV.id=null; IV.num=autoIS=nextNo('investor'); IV.date=today_(); ivTouched=true; ivFill(); toast('Duplicated. Save to keep it.','ok'); }
+let savingSheet=false;
+async function ivSave(){
+  if(savingSheet) return;
+  savingSheet=true;
+  try{
+    await cloudReady;
+    if(!DOCS.some(d=>d.id===IV.id)) await mergeCloudDocs();
+    const idx=DOCS.findIndex(d=>d.id===IV.id), now=new Date().toISOString();
+    if(idx<0){
+      if(IV.num===autoIS||!IV.num||DOCS.some(d=>d.docType==='investor'&&d.mainNum===IV.num)) IV.num=nextNo('investor');
+      IV.id=Date.now().toString(); CTR.investor=(CTR.investor||1)+1;
+    }
+    const rec={id:IV.id,docType:'investor',mainNum:IV.num,campNum:'',clientName:IV.preparedFor||IV.title,
+      final:ivTotals().net,bal:0,payStatus:'',sheet:JSON.parse(JSON.stringify(IV)),
+      createdAt:idx<0?now:DOCS[idx].createdAt,updatedAt:now};
+    if(idx<0) DOCS.unshift(rec); else DOCS[idx]=rec;
+    saveLocal(); ivFill();
+    await pushToCloud();
+    toast('Sheet saved','ok'); renderDashboard();
+  } finally{ savingSheet=false; }
+}
+function ivLoad(rec){
+  const base=ivBlank(), saved=JSON.parse(JSON.stringify(rec.sheet||{}));
+  IV=Object.assign(base,saved,{id:rec.id,show:{...base.show,...saved.show}});
+  ivTouched=true; showView('inv'); ivFill();
+}
+const ivFileName = ()=> ['Investor Report',IV.num,clean(IV.preparedFor)].filter(Boolean).join(' - ');
+function ivPrint(){
+  const prev=document.title; document.title=ivFileName(); window.print();
+  setTimeout(()=>{ document.title=prev; },1000);
+}
+async function ivImage(){
+  try{ await shCapture(ivFileName(),'invSheet',794); toast('Image downloaded','ok'); }
+  catch(e){ toast(IMG_FAIL,'err'); }
+}
+function ivInit(){
+  const form=document.getElementById('ivForm');
+  form.addEventListener('input',ivOnInput);
+  ivNew();
+}
+// one page if it nearly fits, otherwise flow onto more pages
+window.addEventListener('beforeprint',()=>{
+  const doc=document.getElementById('invSheet'), h=naturalHeight(doc);
+  const fit=h>1115?1115/h:1, one=fit>=MIN_FIT;
+  doc.classList.toggle('multi',!one);
+  doc.style.setProperty('--a4fit',one?fit:1);
+  doc.style.setProperty('--a4min',one?(1115/fit)+'px':'0px');
+});
+
 let cloudDone; const cloudReady = new Promise(r=>cloudDone=r);
 window.onload = async ()=>{
   loadLocal(); applyLogo(); fitPreview();
@@ -2682,11 +3029,13 @@ window.onload = async ()=>{
   calcAndRender();
   renderDashboard();
   shInit();
+  ivInit();
   await pullFromCloud();
   cloudDone();
   applyLogo(); refreshNumbers(); render();
   if(!SH.id&&SH.num===autoGS){ SH.num=autoGS=nextGS(); shFillForm(); } else shRender();
   shRenderImport();
+  if(!IV.id&&!ivTouched) ivNew(); else ivRender();
   renderDashboard();
 };
 </script>
